@@ -49,7 +49,7 @@ if not guiParent then
 end
 
 local MIN_REACH = 1
-local MAX_REACH = 500
+local MAX_REACH = 100
 local PLAYER_RECOMMENDED_REACH = 4
 local GK_RECOMMENDED_REACH = 13
 local DEFAULT_NORMAL_SPEED = 20
@@ -426,55 +426,7 @@ local function getClosestTPSBall(fromPos)
 	return bestBall, bestDist
 end
 
--- ==================== CIRCULO PLANO DE REACH ====================
-local reachRingFolder = Instance.new("Folder")
-reachRingFolder.Name = "PolotReachRing"
-reachRingFolder.Parent = workspace:FindFirstChildOfClass("Camera") or workspace
-
-local reachRingPart = nil
-
-local function destroyReachRing()
-	if reachRingPart and reachRingPart.Parent then
-		pcall(function() reachRingPart:Destroy() end)
-	end
-	reachRingPart = nil
-end
-
-local function ensureReachRing()
-	if reachRingPart and reachRingPart.Parent then
-		return reachRingPart
-	end
-	local p = Instance.new("Part")
-	p.Name = "FlatReachCircle"
-	p.Shape = Enum.PartType.Cylinder
-	p.Material = Enum.Material.SmoothPlastic
-	p.Color = C_MINT
-	p.Transparency = 0.74
-	p.CanCollide = false
-	p.CanTouch = false
-	p.CanQuery = false
-	p.CastShadow = false
-	p.Anchored = true
-	p.Size = Vector3.new(0.14, currentReach * 2, currentReach * 2)
-	p.Parent = reachRingFolder
-	reachRingPart = p
-	return p
-end
-
-local function updateReachRing(root)
-	if not showReachRing then
-		destroyReachRing()
-		return
-	end
-	if not root then return end
-	local ring = ensureReachRing()
-	local diameter = currentReach * 2
-	ring.Size = Vector3.new(0.14, diameter, diameter)
-	local groundY = root.Position.Y - 2.85
-	ring.CFrame = CFrame.new(root.Position.X, groundY, root.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
-end
-
--- ==================== HITBOX / REACH ====================
+-- ==================== HITBOX / REACH (RADIO Y ALTURA IGUAL AL VALOR DE LA BARRA) ====================
 _G.PolotMenuReach = currentReach
 
 local BODY_PART_NAMES = {
@@ -505,12 +457,60 @@ local function getCharacterBodyParts()
 	return char, root, humanoid, head, parts
 end
 
-local function isBallInsideReach(ball, rootPos, reachRadius)
+local function isBallInsideReach(ball, rootPos, reachSize)
 	if not ball or not ball:IsA("BasePart") or not rootPos then return false end
 	local ballRadius = math.max(ball.Size.X, ball.Size.Y, ball.Size.Z) * 0.5
 	local horizontalDist = Vector2.new(ball.Position.X - rootPos.X, ball.Position.Z - rootPos.Z).Magnitude
+	local halfHeight = math.max(reachSize * 0.5, 1.5)
 	local verticalDist = math.abs(ball.Position.Y - rootPos.Y)
-	return (horizontalDist <= reachRadius + ballRadius) and (verticalDist <= reachRadius + ballRadius + 3.0)
+	return (horizontalDist <= reachSize + ballRadius) and (verticalDist <= halfHeight + ballRadius)
+end
+
+local reachRingFolder = Instance.new("Folder")
+reachRingFolder.Name = "PolotReachRing"
+reachRingFolder.Parent = workspace:FindFirstChildOfClass("Camera") or workspace
+
+local reachRingPart = nil
+
+local function destroyReachRing()
+	if reachRingPart and reachRingPart.Parent then
+		pcall(function() reachRingPart:Destroy() end)
+	end
+	reachRingPart = nil
+end
+
+local function ensureReachRing()
+	if reachRingPart and reachRingPart.Parent then
+		return reachRingPart
+	end
+	local p = Instance.new("Part")
+	p.Name = "FlatReachCircle"
+	p.Shape = Enum.PartType.Cylinder
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = C_MINT
+	p.Transparency = 0.76
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.Anchored = true
+	p.Size = Vector3.new(currentReach, currentReach * 2, currentReach * 2)
+	p.Parent = reachRingFolder
+	reachRingPart = p
+	return p
+end
+
+local function updateReachRing(root)
+	if not showReachRing then
+		destroyReachRing()
+		return
+	end
+	if not root then return end
+	local ring = ensureReachRing()
+	local diameter = currentReach * 2
+	-- Altura del cilindro igual al valor de la barra (currentReach) y diametro igual a currentReach * 2
+	ring.Size = Vector3.new(currentReach, diameter, diameter)
+	ring.CFrame = CFrame.new(root.Position.X, root.Position.Y, root.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
 end
 
 local canFireTouch = type(firetouchinterest) == "function"
@@ -530,19 +530,6 @@ end
 -- ==================== AUTO TIRO ATRAS, AUTO DESPEJE, AUTO PASE, AUTO TIMING Y SOMBRERITO ====================
 local wasBallInsideReach = setmetatable({}, { __mode = "k" })
 
-local function playerHasBall(ball, rootPos)
-	if not ball or not rootPos or not LocalPlayer then return false end
-	local ownerVal = ball:FindFirstChild("Owner")
-	if ownerVal and ownerVal:IsA("ObjectValue") then
-		return ownerVal.Value == LocalPlayer
-	end
-	local ownerAttr = ball:GetAttribute("Owner")
-	if ownerAttr ~= nil then
-		return ownerAttr == LocalPlayer.Name or ownerAttr == LocalPlayer.UserId
-	end
-	return (ball.Position - rootPos).Magnitude <= 5.5
-end
-
 local function claimBallOwnership(ball)
 	if not ball or not LocalPlayer then return end
 	local ownerVal = ball:FindFirstChild("Owner")
@@ -559,14 +546,28 @@ local function claimBallOwnership(ball)
 	end
 end
 
-local function protectBallFromOtherPlayers(ball, myBodyParts)
-	if not ball or not ball.Parent or not LocalPlayer then return end
-	local ownerVal = ball:FindFirstChild("Owner")
-	if ownerVal and ownerVal:IsA("ObjectValue") then
-		pcall(function()
-			ownerVal.Value = LocalPlayer
-		end)
+local function hasOpponentNearBall(ball, rootPos)
+	if not ball or not rootPos or not LocalPlayer then return false end
+	local reachLimit = math.max(currentReach + 4, 8)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character then
+			local otherRoot = plr.Character:FindFirstChild("HumanoidRootPart")
+			if otherRoot then
+				local distToMe = (otherRoot.Position - rootPos).Magnitude
+				local distToBall = (otherRoot.Position - ball.Position).Magnitude
+				if distToMe <= reachLimit or distToBall <= reachLimit then
+					return true
+				end
+			end
+		end
 	end
+	return false
+end
+
+local function winTPSAgainstOpponents(ball, rootPos, myBodyParts)
+	if not ball or not ball.Parent or not LocalPlayer then return end
+	claimBallOwnership(ball)
+
 	if canFireTouch then
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr ~= LocalPlayer and plr.Character then
@@ -581,6 +582,17 @@ local function protectBallFromOtherPlayers(ball, myBodyParts)
 			end
 		end
 		triggerPartTouches(myBodyParts, ball)
+	end
+
+	-- Si el balon esta en disputa o un rival esta cerca, asegura la posesion y un leve impulso controlado hacia ti
+	if hasOpponentNearBall(ball, rootPos) and rootPos and not ball.Anchored then
+		pcall(function()
+			local toMe = rootPos - ball.Position
+			if toMe.Magnitude > 0.35 then
+				local pullVel = toMe.Unit * math.clamp(toMe.Magnitude * 4.5, 4, 18) + Vector3.new(0, 0.6, 0)
+				ball.AssemblyLinearVelocity = pullVel
+			end
+		end)
 	end
 end
 
@@ -844,8 +856,8 @@ pcall(function()
 
 			if inside then
 				triggerPartTouches(bodyParts, ball)
-				if autoTimingEnabled and playerHasBall(ball, root.Position) then
-					protectBallFromOtherPlayers(ball, bodyParts)
+				if autoTimingEnabled then
+					winTPSAgainstOpponents(ball, root.Position, bodyParts)
 				end
 				if not prevInside then
 					wasBallInsideReach[ball] = true
@@ -1610,7 +1622,7 @@ end
 local function createSliderCard(parent, pageKey, order, titleText, descText, minVal, maxVal, defaultVal, onChanged)
 	local card = Instance.new("Frame")
 	card.LayoutOrder = order
-	card.Size = UDim2.new(1, 0, 0, 64)
+	card.Size = UDim2.new(1, 0, 0, 66)
 	card.BackgroundColor3 = C_CARD
 	card.Parent = parent
 	applyBorder(card, UDim.new(0, 9), C_BORDER, 1)
@@ -1650,8 +1662,8 @@ local function createSliderCard(parent, pageKey, order, titleText, descText, min
 	applyBorder(box, UDim.new(0, 7), C_BORDER, 1)
 
 	local bg = Instance.new("TextButton")
-	bg.Size = UDim2.new(1, -24, 0, 11)
-	bg.Position = UDim2.fromOffset(12, 44)
+	bg.Size = UDim2.new(1, -24, 0, 12)
+	bg.Position = UDim2.fromOffset(12, 45)
 	bg.BackgroundColor3 = C_MAIN
 	bg.Text = ""
 	bg.AutoButtonColor = false
@@ -1664,7 +1676,26 @@ local function createSliderCard(parent, pageKey, order, titleText, descText, min
 	fill.Parent = bg
 	pcall(function() Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0) end)
 
+	-- Circulo deslizable en la barra
+	local knob = Instance.new("TextButton")
+	knob.Name = "SliderCircle"
+	knob.Size = UDim2.fromOffset(18, 18)
+	knob.AnchorPoint = Vector2.new(0.5, 0.5)
+	knob.Position = UDim2.new(math.clamp((defaultVal - minVal) / (maxVal - minVal), 0, 1), 0, 0.5, 0)
+	knob.BackgroundColor3 = C_TEXT
+	knob.Text = ""
+	knob.AutoButtonColor = false
+	knob.ZIndex = bg.ZIndex + 2
+	knob.Parent = bg
+	applyBorder(knob, UDim.new(1, 0), C_MINT, 2)
+
 	local current = defaultVal
+
+	local function applyVisualPct(pct)
+		local cPct = math.clamp(pct, 0, 1)
+		fill.Size = UDim2.fromScale(cPct, 1)
+		knob.Position = UDim2.new(cPct, 0, 0.5, 0)
+	end
 
 	local function setVal(raw, skipCallback)
 		local n = tonumber(raw)
@@ -1675,7 +1706,7 @@ local function createSliderCard(parent, pageKey, order, titleText, descText, min
 		n = math.clamp(math.floor(n + 0.5), minVal, maxVal)
 		current = n
 		box.Text = tostring(current)
-		fill.Size = UDim2.fromScale((current - minVal) / (maxVal - minVal), 1)
+		applyVisualPct((current - minVal) / (maxVal - minVal))
 		if not skipCallback then
 			onChanged(current)
 		end
@@ -1685,12 +1716,20 @@ local function createSliderCard(parent, pageKey, order, titleText, descText, min
 		setVal(box.Text)
 	end)
 
+	local function updateFromX(xPos)
+		local pct = math.clamp((xPos - bg.AbsolutePosition.X) / math.max(bg.AbsoluteSize.X, 1), 0, 1)
+		setVal(minVal + pct * (maxVal - minVal))
+	end
+
 	bg.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			local function updateFromX(xPos)
-				local pct = math.clamp((xPos - bg.AbsolutePosition.X) / math.max(bg.AbsoluteSize.X, 1), 0, 1)
-				setVal(minVal + pct * (maxVal - minVal))
-			end
+			updateFromX(input.Position.X)
+			activeSliderUpdater = updateFromX
+		end
+	end)
+
+	knob.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			updateFromX(input.Position.X)
 			activeSliderUpdater = updateFromX
 		end
@@ -1705,10 +1744,10 @@ end
 -- ==================== 1. HITBOX / REACH ====================
 createCategoryButton("Reach", "Hitbox / Reach")
 local reachPage = createSubPage("Reach")
-createCategoryHeading(reachPage, "Hitbox / Reach", "Reach inicial: 4 (Jugador) • GK: 13", 1)
+createCategoryHeading(reachPage, "Hitbox / Reach", "Barra de 1 a 100 con circulo • Radio y altura iguales al valor", 1)
 
 local syncReachSlider = createSliderCard(
-	reachPage, "Reach", 2, "Rango del Iman (Hitbox)", "Distancia en studs alrededor del jugador (1 - 500)",
+	reachPage, "Reach", 2, "Rango y Altura del Iman (1 - 100)", "Mueve el circulo o escribe el tamaño de 1 a 100",
 	MIN_REACH, MAX_REACH, currentReach,
 	function(val)
 		currentReach = val
@@ -1721,7 +1760,7 @@ local syncReachSlider = createSliderCard(
 )
 
 createCheckRow(
-	reachPage, "Reach", 3, "Ver Hitbox (Cilindro)", "Muestra u oculta el circulo plano del reach",
+	reachPage, "Reach", 3, "Ver Hitbox (Cilindro)", "Muestra el cilindro con radio y altura del valor de la barra",
 	showReachRing,
 	function(active)
 		showReachRing = active
@@ -2009,7 +2048,7 @@ local _, setAutoPassMenuCheck = createCheckRow(
 )
 
 createCheckRow(
-	gameplayPage, "Gameplay", 3, "Auto timing", "Muestra el boton flotante ON/OFF con candado para proteger el balon en reach",
+	gameplayPage, "Gameplay", 3, "Auto timing", "Gana el TPS cuando un rival se enfrenta contigo y bloquea su toque",
 	false,
 	function(active)
 		autoTimingPad.Visible = active
