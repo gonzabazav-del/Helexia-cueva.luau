@@ -508,7 +508,6 @@ local function updateReachRing(root)
 	if not root then return end
 	local ring = ensureReachRing()
 	local diameter = currentReach * 2
-	-- Altura del cilindro igual al valor de la barra (currentReach) y diametro igual a currentReach * 2
 	ring.Size = Vector3.new(currentReach, diameter, diameter)
 	ring.CFrame = CFrame.new(root.Position.X, root.Position.Y, root.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
 end
@@ -584,7 +583,6 @@ local function winTPSAgainstOpponents(ball, rootPos, myBodyParts)
 		triggerPartTouches(myBodyParts, ball)
 	end
 
-	-- Si el balon esta en disputa o un rival esta cerca, asegura la posesion y un leve impulso controlado hacia ti
 	if hasOpponentNearBall(ball, rootPos) and rootPos and not ball.Anchored then
 		pcall(function()
 			local toMe = rootPos - ball.Position
@@ -1080,6 +1078,18 @@ local function applyBorder(obj, radius, strokeCol, thickness)
 	end
 end
 
+local function bindScrollableList(scrollFrame, listLayout, bottomExtra)
+	if not scrollFrame or not listLayout then return end
+	local extra = bottomExtra or 16
+	local function updateCanvas()
+		pcall(function()
+			scrollFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + extra)
+		end)
+	end
+	listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateCanvas)
+	task.defer(updateCanvas)
+end
+
 local function createActionPadWithLock(parentGui, namePrefix, titleText, initialPos, accentColor, isLockedGetter, setLockedSetter)
 	local padFrame = Instance.new("Frame")
 	padFrame.Name = namePrefix .. "Pad"
@@ -1318,6 +1328,7 @@ sideNavContainer.Size = UDim2.new(0, 162, 1, -45)
 sideNavContainer.Position = UDim2.fromOffset(0, 45)
 sideNavContainer.BackgroundColor3 = C_SIDEBAR
 sideNavContainer.BorderSizePixel = 0
+sideNavContainer.Active = true
 sideNavContainer.Parent = menuFrame
 
 local searchBox = Instance.new("TextBox")
@@ -1341,22 +1352,27 @@ sideNav.Size = UDim2.new(1, 0, 1, -42)
 sideNav.Position = UDim2.fromOffset(0, 42)
 sideNav.BackgroundTransparency = 1
 sideNav.BorderSizePixel = 0
-sideNav.ScrollBarThickness = 3
+sideNav.ScrollBarThickness = 4
 sideNav.ScrollBarImageColor3 = C_MINT
+sideNav.ScrollingDirection = Enum.ScrollingDirection.Y
+sideNav.ElasticBehavior = Enum.ElasticBehavior.Always
 sideNav.AutomaticCanvasSize = Enum.AutomaticSize.Y
 sideNav.CanvasSize = UDim2.new(0, 0, 0, 0)
+sideNav.Active = true
 sideNav.Parent = sideNavContainer
 
 local sidePad = Instance.new("UIPadding")
 sidePad.PaddingTop = UDim.new(0, 4)
-sidePad.PaddingBottom = UDim.new(0, 8)
+sidePad.PaddingBottom = UDim.new(0, 18)
 sidePad.PaddingLeft = UDim.new(0, 8)
 sidePad.PaddingRight = UDim.new(0, 8)
 sidePad.Parent = sideNav
 
 local sideLayout = Instance.new("UIListLayout")
 sideLayout.Padding = UDim.new(0, 5)
+sideLayout.SortOrder = Enum.SortOrder.LayoutOrder
 sideLayout.Parent = sideNav
+bindScrollableList(sideNav, sideLayout, 24)
 
 local rightPanel = Instance.new("Frame")
 rightPanel.Name = "RightPanel"
@@ -1364,6 +1380,7 @@ rightPanel.Size = UDim2.new(1, -163, 1, -45)
 rightPanel.Position = UDim2.fromOffset(163, 45)
 rightPanel.BackgroundColor3 = C_MAIN
 rightPanel.BorderSizePixel = 0
+rightPanel.Active = true
 rightPanel.Parent = menuFrame
 
 local subPages = {}
@@ -1385,16 +1402,19 @@ local function createSubPage(key)
 	page.Size = UDim2.fromScale(1, 1)
 	page.BackgroundTransparency = 1
 	page.BorderSizePixel = 0
-	page.ScrollBarThickness = 3
+	page.ScrollBarThickness = 4
 	page.ScrollBarImageColor3 = C_MINT
+	page.ScrollingDirection = Enum.ScrollingDirection.Y
+	page.ElasticBehavior = Enum.ElasticBehavior.Always
 	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.Active = true
 	page.Visible = false
 	page.Parent = rightPanel
 
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0, 10)
-	pad.PaddingBottom = UDim.new(0, 10)
+	pad.PaddingBottom = UDim.new(0, 22)
 	pad.PaddingLeft = UDim.new(0, 12)
 	pad.PaddingRight = UDim.new(0, 12)
 	pad.Parent = page
@@ -1403,6 +1423,7 @@ local function createSubPage(key)
 	layout.Padding = UDim.new(0, 7)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = page
+	bindScrollableList(page, layout, 28)
 
 	subPages[key] = page
 	return page
@@ -1430,9 +1451,12 @@ local function selectCategory(key)
 	end
 end
 
+local navOrderCounter = 0
 local function createCategoryButton(key, labelText)
+	navOrderCounter += 1
 	local btn = Instance.new("TextButton")
 	btn.Name = key .. "Nav"
+	btn.LayoutOrder = navOrderCounter
 	btn.Size = UDim2.new(1, 0, 0, 34)
 	btn.BackgroundColor3 = C_CARD
 	btn.BackgroundTransparency = 0.35
@@ -1676,7 +1700,6 @@ local function createSliderCard(parent, pageKey, order, titleText, descText, min
 	fill.Parent = bg
 	pcall(function() Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0) end)
 
-	-- Circulo deslizable en la barra
 	local knob = Instance.new("TextButton")
 	knob.Name = "SliderCircle"
 	knob.Size = UDim2.fromOffset(18, 18)
@@ -1831,6 +1854,7 @@ local listLayout = Instance.new("UIListLayout")
 listLayout.Padding = UDim.new(0, 4)
 listLayout.SortOrder = Enum.SortOrder.Name
 listLayout.Parent = playersScroll
+bindScrollableList(playersScroll, listLayout, 14)
 
 local listPad = Instance.new("UIPadding")
 listPad.PaddingTop = UDim.new(0, 5)
@@ -2147,6 +2171,22 @@ local draggingMenu = false
 local menuDragOrigin = Vector2.zero
 local menuFrameOrigin = UDim2.new()
 
+local function isInteractiveGuiChild(target)
+	if not target or not target:IsA("GuiObject") then return false end
+	if target == menuFrame or target == sideNavContainer or target == rightPanel or target == sideNav then
+		return false
+	end
+	for _, page in pairs(subPages) do
+		if target == page then
+			return false
+		end
+	end
+	if target:IsA("TextButton") or target:IsA("TextBox") or target:IsA("ImageButton") then
+		return true
+	end
+	return false
+end
+
 floatButton.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		draggingFloat = true
@@ -2196,7 +2236,18 @@ fakeShotActionBtn.InputBegan:Connect(function(input)
 end)
 
 topBar.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType.Touch then
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if input.Target == minBtn or input.Target == closeBtn then return end
+		draggingMenu = true
+		menuDragOrigin = Vector2.new(input.Position.X, input.Position.Y)
+		menuFrameOrigin = menuFrame.Position
+	end
+end)
+
+menuFrame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if activeSliderUpdater then return end
+		if isInteractiveGuiChild(input.Target) then return end
 		draggingMenu = true
 		menuDragOrigin = Vector2.new(input.Position.X, input.Position.Y)
 		menuFrameOrigin = menuFrame.Position
