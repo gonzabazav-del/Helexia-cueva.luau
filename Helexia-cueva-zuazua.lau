@@ -24,23 +24,23 @@ local function getSafeGuiParent()
 
 	local okCG, cg = pcall(function()
 		local CoreGuiService = game:GetService("CoreGui")
-		local testFolder = Instance.new("Folder")
-		testFolder.Name = "DeltaGuiCheck"
-		testFolder.Parent = CoreGuiService
-		testFolder:Destroy()
+		local f = Instance.new("Folder")
+		f.Name = "HelexiaGuiCheck"
+		f.Parent = CoreGuiService
+		f:Destroy()
 		return CoreGuiService
 	end)
 	if okCG and typeof(cg) == "Instance" then
 		return cg
 	end
 
-	local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if not playerGui then
+	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pg then
 		pcall(function()
-			playerGui = LocalPlayer:WaitForChild("PlayerGui", 5)
+			pg = LocalPlayer:WaitForChild("PlayerGui", 5)
 		end)
 	end
-	return playerGui
+	return pg
 end
 
 local guiParent = getSafeGuiParent()
@@ -105,7 +105,6 @@ if existingGui then
 	pcall(function() existingGui:Destroy() end)
 end
 
--- ==================== NOMBRE DEL JUEGO Y FPS ====================
 local currentGameName = "Juego"
 task.spawn(function()
 	local ok, info = pcall(function()
@@ -120,7 +119,6 @@ local realFps = 60
 local fpsFrameCount = 0
 local fpsElapsed = 0
 
--- ==================== MODULOS Y ANIMACIONES (SHOOT / TIRO FALSO) ====================
 local cachedTM = nil
 local cachedTW = nil
 local lastModuleLookup = 0
@@ -335,7 +333,6 @@ local function releaseFakeShotKick()
 	end
 end
 
--- ==================== BALONES TPS LIGEROS ====================
 local cachedTPSBalls = {}
 local lastBallScan = 0
 
@@ -426,7 +423,6 @@ local function getClosestTPSBall(fromPos)
 	return bestBall, bestDist
 end
 
--- ==================== HITBOX / REACH (RADIO Y ALTURA IGUAL AL VALOR DE LA BARRA) ====================
 _G.PolotMenuReach = currentReach
 
 local BODY_PART_NAMES = {
@@ -526,7 +522,6 @@ local function triggerPartTouches(bodyParts, targetPart)
 	end
 end
 
--- ==================== AUTO TIRO ATRAS, AUTO DESPEJE, AUTO PASE, AUTO TIMING Y SOMBRERITO ====================
 local wasBallInsideReach = setmetatable({}, { __mode = "k" })
 
 local function claimBallOwnership(ball)
@@ -711,7 +706,6 @@ local function updateCameraFOVAndFollow(root)
 	end
 end
 
--- ==================== INVISIBILIDAD ====================
 local function applyCharacterVisibility(makeInvisible)
 	local char = LocalPlayer and LocalPlayer.Character
 	if not char then return end
@@ -893,7 +887,6 @@ pcall(function()
 	end)
 end)
 
--- ==================== VISUAL (VERDE MENTA, CELESTE SUAVE Y ANTI-LAG) ====================
 local playersVisualFolder = Instance.new("Folder")
 playersVisualFolder.Name = "PolotVisualPlayers"
 playersVisualFolder.Parent = workspace:FindFirstChildOfClass("Camera") or workspace
@@ -1059,7 +1052,6 @@ for _, plr in ipairs(Players:GetPlayers()) do
 	end
 end
 
--- ==================== UI MODERNA ESTILO HUB ====================
 local function applyBorder(obj, radius, strokeCol, thickness)
 	pcall(function()
 		local c = Instance.new("UICorner")
@@ -1764,7 +1756,6 @@ local function createSliderCard(parent, pageKey, order, titleText, descText, min
 	end
 end
 
--- ==================== 1. HITBOX / REACH ====================
 createCategoryButton("Reach", "Hitbox / Reach")
 local reachPage = createSubPage("Reach")
 createCategoryHeading(reachPage, "Hitbox / Reach", "Barra de 1 a 100 con circulo • Radio y altura iguales al valor", 1)
@@ -1832,7 +1823,6 @@ createActionRow(
 	end
 )
 
--- ==================== 2. TRANSPORTARSE ====================
 createCategoryButton("Teleport", "Transportarse")
 local tpPage = createSubPage("Teleport")
 createCategoryHeading(tpPage, "Transportarse", "Abre la lista y selecciona un jugador para ir junto a el", 1)
@@ -1935,7 +1925,6 @@ pcall(function()
 	end)
 end)
 
--- ==================== 3. INVISIBILIDAD ====================
 createCategoryButton("Invisible", "Invisibilidad")
 local invisPage = createSubPage("Invisible")
 createCategoryHeading(invisPage, "Invisibilidad", "Oculta tu cuerpo, accesorios y nombre en el cliente", 1)
@@ -1949,7 +1938,6 @@ createCheckRow(
 	end
 )
 
--- ==================== 4. VISUALES ====================
 createCategoryButton("Visual", "Visuales")
 local visualPage = createSubPage("Visual")
 createCategoryHeading(visualPage, "Visuales", "Jugadores, balones TPS y anti-lag", 1)
@@ -1980,7 +1968,6 @@ createCheckRow(
 	end
 )
 
--- ==================== 5. JUGADOR ====================
 createCategoryButton("Player", "Jugador")
 local playerPage = createSubPage("Player")
 createCategoryHeading(playerPage, "Jugador", "Velocidad, FOV de jugador, camara y saltos", 1)
@@ -2055,7 +2042,6 @@ createSliderCard(
 	end
 )
 
--- ==================== 6. JUGABILIDAD ====================
 createCategoryButton("Gameplay", "Jugabilidad")
 local gameplayPage = createSubPage("Gameplay")
 createCategoryHeading(gameplayPage, "Jugabilidad", "Auto pase, auto timing, tiro atras, despeje, sombrerito y tiro falso", 1)
@@ -2141,7 +2127,6 @@ searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 	end
 end)
 
--- ==================== ARRASTRE PC Y CELULAR ====================
 local draggingFloat = false
 local wasDragged = false
 local floatDragOrigin = Vector2.zero
@@ -2369,7 +2354,6 @@ pcall(function()
 	end)
 end)
 
--- ==================== INTRO LIGERA DE 3.5 SEGUNDOS ====================
 local introCard = Instance.new("Frame")
 introCard.Name = "PolotSpinIntro"
 introCard.Size = UDim2.fromOffset(252, 82)
